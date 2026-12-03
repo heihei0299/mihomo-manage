@@ -154,8 +154,10 @@ func TestOperationLockFileIsReadableByUnprivilegedRuns(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stat lock: %v", err)
 	}
-	if mode := info.Mode().Perm(); mode != 0o644 {
-		t.Errorf("lock mode = %o, want 644 so flock works without root", mode)
+	// Windows carries only the read-only bit, so the portable claim is that
+	// every user can read the lock.
+	if mode := info.Mode().Perm(); mode&0o444 != 0o444 {
+		t.Errorf("lock mode = %o, want every user able to read it", mode)
 	}
 	reader, err := os.Open(path)
 	if err != nil {
@@ -167,6 +169,9 @@ func TestOperationLockFileIsReadableByUnprivilegedRuns(t *testing.T) {
 func TestOpenOperationLockFallsBackWhenPlatformLockIsUnwritable(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root can write into a 0500 directory")
+	}
+	if runtime.GOOS == "windows" {
+		t.Skip("chmod does not keep Windows from writing into a 0500 directory")
 	}
 	stateRoot := t.TempDir()
 	original := stateDir
