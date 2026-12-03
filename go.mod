@@ -1,6 +1,6 @@
 module github.com/heihei0299/mihomo-manage
 
-go 1.24.0
+go 1.27.4
 
 require (
 	github.com/charmbracelet/bubbletea v1.3.10
