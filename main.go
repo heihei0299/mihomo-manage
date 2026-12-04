@@ -24,6 +24,54 @@ var (
 	quietMode bool
 )
 
+// supportedGOOS is the platform gate: main refuses to run anywhere else and
+// every platform-specific file uses the same two values.
+var supportedGOOS = []string{"linux", "windows"}
+
+func platformSupported(goos string) bool {
+	for _, supported := range supportedGOOS {
+		if goos == supported {
+			return true
+		}
+	}
+	return false
+}
+
+// usageCommand is one dispatchable command and a representative argv whose
+// elevation requirement mirrors the real one.
+type usageCommand struct {
+	display string
+	argv    []string
+}
+
+// usageCommands drives the Elevation section of --help, so the documented
+// root requirement is rendered from needsElevationFor instead of restated.
+var usageCommands = []usageCommand{
+	{"status", []string{"status"}},
+	{"start", []string{"start"}},
+	{"stop", []string{"stop"}},
+	{"restart", []string{"restart"}},
+	{"reload", []string{"reload"}},
+	{"logs", []string{"logs"}},
+	{"versions", []string{"versions"}},
+	{"install", []string{"install"}},
+	{"upgrade", []string{"upgrade"}},
+	{"uninstall", []string{"uninstall"}},
+	{"autostart", []string{"autostart", "on"}},
+	{"subscription set", []string{"subscription", "set", "x"}},
+	{"subscription update", []string{"subscription", "update"}},
+	{"subscription sync", []string{"subscription", "sync"}},
+	{"subscription schedule", []string{"subscription", "schedule"}},
+	{"subscription schedule --interval", []string{"subscription", "schedule", "--interval", "1h"}},
+	{"subscription schedule --off", []string{"subscription", "schedule", "--off"}},
+	{"config preview", []string{"config", "preview"}},
+	{"config apply", []string{"config", "apply"}},
+	{"config adopt", []string{"config", "adopt"}},
+	{"config override edit", []string{"config", "override", "edit"}},
+	{"config rules edit", []string{"config", "rules", "edit"}},
+	{"(no arguments: TUI)", nil},
+}
+
 func main() {
 	var args []string
 	showHelp := false
@@ -77,8 +125,8 @@ func main() {
 		printUsage()
 		return
 	}
-	if runtime.GOOS != "linux" && runtime.GOOS != "windows" {
-		fmt.Fprintf(os.Stderr, "unsupported platform: %s; supported platforms are Linux and Windows\n", runtime.GOOS)
+	if !platformSupported(runtime.GOOS) {
+		fmt.Fprintf(os.Stderr, "unsupported platform: %s; supported platforms are %s\n", runtime.GOOS, strings.Join(supportedGOOS, ", "))
 		os.Exit(1)
 	}
 	prepareManagedOwnership()
@@ -421,6 +469,25 @@ func printUsage() {
 	fmt.Println(usageText())
 }
 
+// elevationUsage renders which commands re-execute through sudo on Linux. The
+// answer comes from needsElevationFor, so help text cannot drift from behavior.
+func elevationUsage() string {
+	var root, caller []string
+	for _, command := range usageCommands {
+		if needsElevationFor("linux", command.argv) {
+			root = append(root, command.display)
+			continue
+		}
+		caller = append(caller, command.display)
+	}
+	var b strings.Builder
+	b.WriteString("Elevation (Linux):\n")
+	b.WriteString("  root    " + strings.Join(root, ", ") + "\n")
+	b.WriteString("  caller  " + strings.Join(caller, ", ") + "\n")
+	b.WriteString("  Windows elevates every command; the TUI elevates on Linux.\n")
+	return b.String()
+}
+
 func usageText() string {
 	return `Usage: mihomo-manager [command]
 
@@ -466,7 +533,7 @@ Lifecycle:
   autostart on|off                    Toggle auto-start on boot
   versions/v                          List available versions
 
-Run without arguments to start the TUI.`
+Run without arguments to start the TUI.` + "\n" + elevationUsage()
 }
 
 // needsElevation reports whether a command must re-execute itself through sudo.

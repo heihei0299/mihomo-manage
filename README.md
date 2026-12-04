@@ -63,8 +63,7 @@ mihomo-manager
 
 ## 权限模型（Linux）
 
-- 只有改动系统状态的命令需要 root：`install`、`upgrade`、`uninstall`、`autostart`、`start`/`stop`/`restart`/`reload`、`config apply`、`config override edit`、`config rules edit`、`subscription sync`、`subscription schedule --interval|--off`，以及不带参数的 TUI。
-- `status`、`logs`、`versions`、`config preview`、`config adopt`、`subscription set`、`subscription update`、`subscription schedule`（仅查询）直接以当前用户运行，不询问 sudo。
+- 需要 root 的命令集合由 `--help` 的 Elevation 一节按命令列出；该节由 `needsElevationFor` 渲染，和实际行为同一来源。
 - `/opt/mihomo`、`/opt/mihomo-manager` 整棵树、`/run/mihomo-manager` 以及 manager 注册的 systemd 单元都归调用者，安装目录不需要 root 即可编辑。代价是该用户可以替换服务以 root 运行的 mihomo 二进制。
 - 由 root 直接发起的任务（例如 systemd 定时订阅更新）读取 `/opt/mihomo-manager/state/owner`，仍把新文件交给记录下来的用户。
 - 从旧版本升级后，用新二进制的绝对路径执行一次 `sudo <新二进制> status`，它会交还历史 root 文件并清理中断 apply 留下的 staging 目录。`sudo mihomo-manager` 可能命中 `/usr/bin` 下没有这套逻辑的旧构建。
@@ -72,35 +71,16 @@ mihomo-manager
 ## 常用命令
 
 ```text
-mihomo-manager start
-mihomo-manager stop
-mihomo-manager restart
-mihomo-manager reload
-mihomo-manager logs [--tail=N] [--follow]
-mihomo-manager upgrade [版本]
-mihomo-manager subscription update
-mihomo-manager subscription sync
-mihomo-manager config apply
-mihomo-manager subscription schedule --interval <时长>
-mihomo-manager subscription schedule --off
-mihomo-manager config preview
-mihomo-manager config override edit
-mihomo-manager uninstall [--keep-backup]
+mihomo-manager --help
 ```
 
-运行 `mihomo-manager --help` 查看完整命令和参数。
+`--help` 列出全部命令、参数、环境变量，以及每条命令是否需要 root。
 
 ## 覆写文件语义
 
-`override.yaml` 以订阅数据为 base、本地内容为 overlay 合并：
+`override.yaml` 以订阅数据为 base、本地内容为 overlay 合并：映射递归深合并，标量覆盖，`!replace` / `!delete` 指令在任意层级生效，`proxies`、`proxy-groups` 按 `name` 对齐，provider 按映射键对齐，`rules` 插入兜底规则之前。
 
-- 映射递归深合并；标量直接覆盖订阅值；订阅缺失的字段直接补充。
-- `!replace` 在任意层级整体替换该节点；`!delete` 在任意层级删除该键（挂在集合字段上表示整块移除，如 `proxies: !delete null`），值必须为 `null`。
-- `proxies`、`proxy-groups` 按 `name` 对齐，`proxy-providers`、`rule-providers` 按映射键对齐：同名整条替换并保持订阅中的位置，新名字追加到末尾；同名替换不继承订阅字段。
-- 数组减项写在数组项上：`- !delete 香港01`（identity-array 按 `name`，identity-map 按键）或 `- !delete DOMAIN-SUFFIX,ads.example.com,DIRECT`（`rules` 按完整规则文本精确匹配）。
-- 覆写文件中的 `rules` 插入订阅首个兜底规则（规则类型字段为 `MATCH`，大小写不敏感、忽略两侧空白，如 `MATCH`、`match,DIRECT`、`MATCH ,DIRECT`）之前；订阅没有兜底规则时追加到末尾。
-- 删除不存在的键/名字/规则、同一名字既删又增、同一份覆写里重复的映射键或身份条目、`!replace` 子树内再出现 `!delete`、把指令挂在键名上、把指令挂在整个文档上，都会报错，错误信息包含路径（如 `dns.fallback`）。
-- 指令标签只在合并期生效，不会写入生成的 `config.yaml`。
+完整语义与每个错误条件见 [ADR-0013](doc/adr/0013-override-directives-and-identity-arrays.md)，由 `internal/manager/merge_test.go` 等测试固定。
 
 升级提示：旧覆写文件中的嵌套指令现在会真正生效；同名节点/策略组/provider 由重复追加变为覆盖；用户规则由订阅 `MATCH` 之后前移到之前。升级后建议先运行 `mihomo-manager config preview` 检查输出变化。
 
