@@ -31,7 +31,7 @@ func RegistrationPaths(goos string) []string {
 	if goos != "linux" {
 		return []string{unit}
 	}
-	wants := filepath.Join(filepath.Dir(unit), "multi-user.target.wants", ServiceName+".service")
+	wants := path.Join(path.Dir(unit), "multi-user.target.wants", ServiceName+".service")
 	return []string{unit, wants}
 }
 
