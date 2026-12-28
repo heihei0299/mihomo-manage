@@ -1,3 +1,5 @@
+// Package cli maps command-line arguments onto manager role interfaces and
+// renders their results; it holds no implementation details of its own.
 package cli
 
 import (
