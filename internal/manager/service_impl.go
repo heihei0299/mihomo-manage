@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"runtime"
 	"strings"
+
+	"github.com/heihei0299/mihomo-manage/internal/service"
 )
 
 func looksLikeVersion(s string) bool {
@@ -34,11 +36,11 @@ func parseVersion(ctx context.Context, cmd CommandRunner, binaryPath string) (st
 type serviceController struct {
 	fs             FileSystem
 	cmd            CommandRunner
-	svcMgr         ServiceManager
+	svcMgr         ServiceRuntime
 	validateConfig func(context.Context) error
 }
 
-func NewServiceControl(fs FileSystem, cmd CommandRunner, svcMgr ServiceManager, validateConfig func(context.Context) error) ServiceControl {
+func NewServiceControl(fs FileSystem, cmd CommandRunner, svcMgr ServiceRuntime, validateConfig func(context.Context) error) ServiceControl {
 	if validateConfig == nil {
 		panic("manager: config validation function is required")
 	}
@@ -65,7 +67,7 @@ func (m *serviceController) Status(ctx context.Context) (*Status, error) {
 		}, nil
 	}
 
-	running, err := m.svcMgr.IsRunning(ctx, serviceName)
+	running, err := m.svcMgr.IsRunning(ctx, ServiceName)
 	if err != nil {
 		return nil, err
 	}
@@ -79,7 +81,7 @@ func (m *serviceController) Status(ctx context.Context) (*Status, error) {
 	if versionErr != nil && ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
-	autostart, err := m.svcMgr.AutoStartEnabled(ctx, serviceName)
+	autostart, err := m.svcMgr.AutoStartEnabled(ctx, ServiceName)
 	if err != nil {
 		return nil, err
 	}
@@ -100,14 +102,14 @@ func (m *serviceController) SetAutoStart(ctx context.Context, enabled bool) erro
 	if !installed {
 		return ErrMihomoNotInstalled
 	}
-	svcPath, err := serviceUnitPathFor(runtime.GOOS)
+	svcPath, err := service.UnitPathFor(runtime.GOOS)
 	if err != nil {
 		return err
 	}
 	if enabled {
-		return m.svcMgr.EnableAutoStart(ctx, serviceName, svcPath)
+		return m.svcMgr.EnableAutoStart(ctx, ServiceName, svcPath)
 	}
-	return m.svcMgr.DisableAutoStart(ctx, serviceName)
+	return m.svcMgr.DisableAutoStart(ctx, ServiceName)
 }
 
 func (m *serviceController) Start(ctx context.Context) error {
@@ -121,14 +123,14 @@ func (m *serviceController) Start(ctx context.Context) error {
 	if !installed {
 		return ErrMihomoNotInstalled
 	}
-	running, err := m.svcMgr.IsRunning(ctx, serviceName)
+	running, err := m.svcMgr.IsRunning(ctx, ServiceName)
 	if err != nil {
 		return err
 	}
 	if running {
 		return ErrMihomoAlreadyRunning
 	}
-	return m.svcMgr.Start(ctx, serviceName)
+	return m.svcMgr.Start(ctx, ServiceName)
 }
 
 func (m *serviceController) Stop(ctx context.Context) error {
@@ -139,14 +141,14 @@ func (m *serviceController) Stop(ctx context.Context) error {
 	if !installed {
 		return ErrMihomoNotInstalled
 	}
-	running, err := m.svcMgr.IsRunning(ctx, serviceName)
+	running, err := m.svcMgr.IsRunning(ctx, ServiceName)
 	if err != nil {
 		return err
 	}
 	if !running {
 		return ErrMihomoNotRunning
 	}
-	return m.svcMgr.Stop(ctx, serviceName)
+	return m.svcMgr.Stop(ctx, ServiceName)
 }
 
 func (m *serviceController) Restart(ctx context.Context) error {
@@ -160,7 +162,7 @@ func (m *serviceController) Restart(ctx context.Context) error {
 	if !installed {
 		return ErrMihomoNotInstalled
 	}
-	return m.svcMgr.Restart(ctx, serviceName)
+	return m.svcMgr.Restart(ctx, ServiceName)
 }
 
 func (m *serviceController) Reload(ctx context.Context) error {
@@ -171,12 +173,12 @@ func (m *serviceController) Reload(ctx context.Context) error {
 	if !installed {
 		return ErrMihomoNotInstalled
 	}
-	running, err := m.svcMgr.IsRunning(ctx, serviceName)
+	running, err := m.svcMgr.IsRunning(ctx, ServiceName)
 	if err != nil {
 		return err
 	}
 	if !running {
 		return ErrMihomoNotRunning
 	}
-	return m.svcMgr.Reload(ctx, serviceName)
+	return m.svcMgr.Reload(ctx, ServiceName)
 }

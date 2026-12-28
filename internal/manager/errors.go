@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/heihei0299/mihomo-manage/internal/platform"
 )
 
 var (
@@ -42,14 +44,6 @@ func (e LegacyScheduleError) Error() string {
 	return fmt.Sprintf("legacy schedule configured for every %v; run subscription schedule --interval %v to activate it", e.Interval, e.Interval)
 }
 
-// UnsupportedPlatformError is returned when an operation has no implementation
-// for the current operating system. Callers can use errors.As when they need to
-// distinguish unsupported-platform behavior from an operational failure.
-type UnsupportedPlatformError struct {
-	Feature string
-	GOOS    string
-}
-
-func (e UnsupportedPlatformError) Error() string {
-	return fmt.Sprintf("unsupported %s platform: %s", e.Feature, e.GOOS)
-}
+// UnsupportedPlatformError keeps the manager-facing name of the shared
+// platform contract.
+type UnsupportedPlatformError = platform.UnsupportedPlatformError

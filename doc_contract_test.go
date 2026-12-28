@@ -10,6 +10,9 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/heihei0299/mihomo-manage/internal/cli"
+	"github.com/heihei0299/mihomo-manage/internal/platform"
 )
 
 // These budgets cap the prose an agent must load before it can work. Raise them
@@ -170,7 +173,7 @@ func existsRelative(document, token string) bool {
 // describe it.
 func TestInstructionDocsDoNotDescribeRemovedPlatforms(t *testing.T) {
 	removed := regexp.MustCompile(`(?i)launchd|RunAtLoad|KeepAlive|darwin`)
-	if platformSupported("darwin") {
+	if platform.IsSupported("darwin") {
 		t.Skip("darwin is supported again; revisit the removed-platform list")
 	}
 	for _, file := range instructionDocs(t) {
@@ -181,28 +184,28 @@ func TestInstructionDocsDoNotDescribeRemovedPlatforms(t *testing.T) {
 		for _, match := range removed.FindAllStringIndex(string(content), -1) {
 			line := 1 + strings.Count(string(content)[:match[0]], "\n")
 			t.Errorf("%s:%d describes removed platform support (%q); supported platforms are %s",
-				file, line, strings.TrimSpace(string(content)[match[0]:match[1]]), strings.Join(supportedGOOS, ", "))
+				file, line, strings.TrimSpace(string(content)[match[0]:match[1]]), strings.Join(platform.SupportedGOOS(), ", "))
 		}
 	}
 }
 
 // TestElevationUsageCoversEveryCommand keeps --help's elevation section and the
 // dispatcher from disagreeing: every top-level command must be classified, and
-// the classification must come from needsElevationFor.
+// the classification must come from cli.NeedsElevation.
 func TestElevationUsageCoversEveryCommand(t *testing.T) {
 	dispatched := dispatchedCommands(t)
 	classified := map[string]bool{}
-	for _, command := range usageCommands {
-		if len(command.argv) > 0 {
-			classified[command.argv[0]] = true
+	for _, command := range cli.Commands {
+		if len(command.Argv) > 0 {
+			classified[command.Argv[0]] = true
 		}
-		for _, display := range []string{command.display} {
-			if !strings.Contains(elevationUsage(), display) {
-				t.Errorf("elevationUsage() omits %q", display)
+		for _, display := range []string{command.Display} {
+			if !strings.Contains(cli.ElevationUsage(), display) {
+				t.Errorf("cli.ElevationUsage() omits %q", display)
 			}
 		}
-		if got, want := needsElevationFor("linux", command.argv), linuxElevationWanted(command.display); got != want {
-			t.Errorf("%s: linux elevation = %v, want %v", command.display, got, want)
+		if got, want := cli.NeedsElevation("linux", command.Argv), linuxElevationWanted(command.Display); got != want {
+			t.Errorf("%s: linux elevation = %v, want %v", command.Display, got, want)
 		}
 	}
 	// Aliases and commands kept only to print a replacement message carry no
@@ -216,7 +219,7 @@ func TestElevationUsageCoversEveryCommand(t *testing.T) {
 }
 
 // linuxElevationWanted is the expected answer per command family. It lives in
-// the test so a change to needsElevationFor must be a deliberate edit here.
+// the test so a change to cli.NeedsElevation must be a deliberate edit here.
 func linuxElevationWanted(display string) bool {
 	switch {
 	case strings.HasPrefix(display, "status"), strings.HasPrefix(display, "logs"),
@@ -233,23 +236,24 @@ func linuxElevationWanted(display string) bool {
 	}
 }
 
-// dispatchedCommands reads the command literals out of main.go, so the test
-// tracks the real dispatch table instead of a copy of it.
+// dispatchedCommands reads the command literals out of the CLI dispatch table,
+// so the test tracks the real dispatcher instead of a copy of it.
 func dispatchedCommands(t *testing.T) []string {
 	t.Helper()
-	file, err := parser.ParseFile(token.NewFileSet(), "main.go", nil, 0)
+	const path = "internal/cli/run.go"
+	file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
 	if err != nil {
-		t.Fatalf("parse main.go: %v", err)
+		t.Fatalf("parse %s: %v", path, err)
 	}
 	seen := map[string]bool{}
 	var mainFunc *ast.FuncDecl
 	for _, decl := range file.Decls {
-		if fn, ok := decl.(*ast.FuncDecl); ok && fn.Name.Name == "main" && fn.Recv == nil {
+		if fn, ok := decl.(*ast.FuncDecl); ok && fn.Name.Name == "Run" && fn.Recv != nil {
 			mainFunc = fn
 		}
 	}
 	if mainFunc == nil {
-		t.Fatal("main.go has no main function")
+		t.Fatalf("%s has no Handler.Run method", path)
 	}
 	ast.Inspect(mainFunc, func(node ast.Node) bool {
 		switch typed := node.(type) {

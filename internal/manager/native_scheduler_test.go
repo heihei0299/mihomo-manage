@@ -7,12 +7,14 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/heihei0299/mihomo-manage/internal/platform"
 )
 
 func TestNativeScheduleManagerReportsLegacySchedule(t *testing.T) {
 	fs := &fakeFileSystem{written: map[string][]byte{scheduleFile: []byte("7200")}}
 	platform := &fakePlatformScheduler{}
-	m := NewScheduleManagerWithPlatform(fs, platform, "/opt/mihomo-manager/bin/mihomo-manager")
+	m := newScheduleManagerWithPlatform(fs, platform, "/opt/mihomo-manager/bin/mihomo-manager")
 
 	_, active, err := m.ScheduleStatus(context.Background())
 	if active {
@@ -26,7 +28,7 @@ func TestNativeScheduleManagerReportsLegacySchedule(t *testing.T) {
 
 func TestScheduleSetAndStop(t *testing.T) {
 	fs := &fakeFileSystem{fileExists: map[string]bool{binaryPath: true, "/opt/mihomo-manager/bin/mihomo-manager": true}}
-	m := NewScheduleManagerWithPlatform(fs, &fakePlatformScheduler{}, "/opt/mihomo-manager/bin/mihomo-manager")
+	m := newScheduleManagerWithPlatform(fs, &fakePlatformScheduler{}, "/opt/mihomo-manager/bin/mihomo-manager")
 
 	if err := m.SetSchedule(context.Background(), time.Hour); err != nil {
 		t.Fatalf("SetSchedule failed: %v", err)
@@ -52,7 +54,7 @@ func TestScheduleSetAndStop(t *testing.T) {
 
 func TestScheduleRejectsShortInterval(t *testing.T) {
 	fs := &fakeFileSystem{fileExists: map[string]bool{binaryPath: true, "/opt/mihomo-manager/bin/mihomo-manager": true}}
-	m := NewScheduleManagerWithPlatform(fs, &fakePlatformScheduler{}, "/opt/mihomo-manager/bin/mihomo-manager")
+	m := newScheduleManagerWithPlatform(fs, &fakePlatformScheduler{}, "/opt/mihomo-manager/bin/mihomo-manager")
 	if err := m.SetSchedule(context.Background(), time.Minute); err == nil {
 		t.Fatal("expected error for interval < 1h")
 	}
@@ -85,7 +87,7 @@ func TestScheduleUsesPackageAndReleaseInstallationPaths(t *testing.T) {
 	for _, path := range []string{"/usr/bin/mihomo-manager", "/usr/local/bin/mihomo-manager", "/opt/mihomo-manager/bin/mihomo-manager"} {
 		t.Run(path, func(t *testing.T) {
 			fs := &fakeFileSystem{fileExists: map[string]bool{binaryPath: true, path: true}}
-			schedule := NewScheduleManagerWithPlatform(fs, NewLinuxPlatformScheduler(fs, &fakeCmdRunner{}), managerPathForExecutableForOS(path, "linux"))
+			schedule := newScheduleManagerWithPlatform(fs, newLinuxPlatformScheduler(fs, &fakeCmdRunner{}), platform.ManagerExecutable(path, "linux"))
 			if err := schedule.SetSchedule(context.Background(), time.Hour); err != nil {
 				t.Fatal(err)
 			}
@@ -100,7 +102,7 @@ func TestScheduleUsesPackageAndReleaseInstallationPaths(t *testing.T) {
 func TestScheduleMissingManagerDoesNotEnableTask(t *testing.T) {
 	fs := &fakeFileSystem{fileExists: map[string]bool{binaryPath: true}}
 	platform := &fakePlatformScheduler{}
-	schedule := NewScheduleManagerWithPlatform(fs, platform, "/usr/bin/mihomo-manager")
+	schedule := newScheduleManagerWithPlatform(fs, platform, "/usr/bin/mihomo-manager")
 	if err := schedule.SetSchedule(context.Background(), time.Hour); err == nil || platform.active {
 		t.Fatalf("err=%v active=%v", err, platform.active)
 	}

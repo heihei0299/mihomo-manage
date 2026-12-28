@@ -1,3 +1,5 @@
+// Package scheduler holds the platform-native systemd and Windows Task
+// Scheduler mechanics used by the manager's schedule orchestration.
 package scheduler
 
 import (

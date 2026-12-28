@@ -33,7 +33,7 @@ func managerSourceDir(t *testing.T) string {
 
 func managerFileOwner(name string) string {
 	switch {
-	case strings.HasPrefix(name, "config"), name == "merge.go", name == "adopt.go":
+	case strings.HasPrefix(name, "config"), name == "adopt.go":
 		return "config"
 	case strings.HasPrefix(name, "lifecycle"):
 		return "lifecycle"
@@ -43,7 +43,7 @@ func managerFileOwner(name string) string {
 		return "schedule"
 	case name == "system.go", strings.HasPrefix(name, "system_"):
 		return "os-seam"
-	case name == "manager.go", name == "errors.go", name == "paths.go", name == "defaults.go", name == "lock.go", strings.HasPrefix(name, "paths_"), strings.HasPrefix(name, "lock_"):
+	case name == "manager.go", name == "errors.go", name == "paths.go", name == "defaults.go", name == "lock.go", strings.HasPrefix(name, "paths_"):
 		return "shared"
 	default:
 		return ""

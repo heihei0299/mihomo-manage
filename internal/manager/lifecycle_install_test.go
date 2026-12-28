@@ -3,9 +3,20 @@ package manager
 import (
 	"context"
 	"errors"
+	"github.com/heihei0299/mihomo-manage/internal/service"
+	"runtime"
 	"strings"
 	"testing"
 )
+
+func mustServiceUnitPath(t *testing.T) string {
+	t.Helper()
+	path, err := service.UnitPathFor(runtime.GOOS)
+	if err != nil {
+		t.Fatalf("UnitPathFor(%s): %v", runtime.GOOS, err)
+	}
+	return path
+}
 
 func TestLifecycleInstall(t *testing.T) {
 	fs := &fakeFileSystem{}
@@ -21,7 +32,7 @@ func TestLifecycleInstall(t *testing.T) {
 	assertFileExists(t, fs, binaryPath, "binary should be deployed")
 	assertFileExists(t, fs, OverrideFilePath, "template should be created")
 	assertFileExists(t, fs, configYAML, "config should be created")
-	assertFileExists(t, fs, serviceUnitPath(), "BUG 1: service unit file should be created")
+	assertFileExists(t, fs, mustServiceUnitPath(t), "BUG 1: service unit file should be created")
 	if !svc.running {
 		t.Error("service should be running after Install")
 	}
@@ -193,7 +204,7 @@ func TestInstallCreatesServiceFile(t *testing.T) {
 
 	m.Install(context.Background(), "v1.18.0", true, func(e ProgressEvent) {})
 
-	if _, ok := fs.written[serviceUnitPath()]; !ok {
+	if _, ok := fs.written[mustServiceUnitPath(t)]; !ok {
 		t.Error("Install did not write the platform service registration file")
 	}
 }

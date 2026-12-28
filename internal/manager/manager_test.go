@@ -8,6 +8,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"github.com/heihei0299/mihomo-manage/internal/release"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -99,6 +101,11 @@ func (m *fakeFileSystem) MkdirAll(path string, perm uint32) error {
 func (m *fakeFileSystem) Chmod(path string, perm uint32) error {
 	m.accessed = true
 	return nil
+}
+
+func (m *fakeFileSystem) ReadDir(path string) ([]fs.DirEntry, error) {
+	m.accessed = true
+	return nil, nil
 }
 
 type fakeCmdRunner struct {
@@ -335,8 +342,8 @@ func newTestManager() *testManager {
 		svc:    svc,
 		ctrl:   NewServiceControl(fs, cmd, svc, passConfigValidation),
 		life:   newTestLifecycleManager(fs, cmd, source, svc, noopScheduleManager{}),
-		cfg:    newTestConfigManager(fs, source, &configValidator{}, func(ctx context.Context) error { return svc.Reload(ctx, serviceName) }),
-		sched:  NewScheduleManagerWithPlatform(fs, &fakePlatformScheduler{}, "/opt/mihomo-manager/bin/mihomo-manager"),
+		cfg:    newTestConfigManager(fs, source, &configValidator{}, func(ctx context.Context) error { return svc.Reload(ctx, ServiceName) }),
+		sched:  newScheduleManagerWithPlatform(fs, &fakePlatformScheduler{}, "/opt/mihomo-manager/bin/mihomo-manager"),
 	}
 }
 
@@ -604,7 +611,7 @@ func TestStatusServiceManagerError(t *testing.T) {
 }
 
 func TestReleaseURLIncludesOSArch(t *testing.T) {
-	url := releaseURL("linux", "amd64", "v1.19.27")
+	url := release.URL("linux", "amd64", "v1.19.27")
 
 	if !strings.Contains(url, "linux") {
 		t.Error("BUG 5: release URL should contain OS (linux)")
@@ -796,7 +803,7 @@ func TestUpdateConfigReloadsInstance(t *testing.T) {
 	source := &fakeReleaseSource{}
 	svc := &mockServiceManager{}
 	m := newTestConfigManager(fs, source, &passValidator{}, func(ctx context.Context) error {
-		return svc.Reload(context.Background(), serviceName)
+		return svc.Reload(context.Background(), ServiceName)
 	})
 
 	m.UpdateConfig(context.Background())

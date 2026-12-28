@@ -11,7 +11,7 @@ import (
 func TestUninstallStopsNativeSchedule(t *testing.T) {
 	fs := &fakeFileSystem{fileExists: map[string]bool{binaryPath: true}}
 	platform := &fakePlatformScheduler{active: true, interval: time.Hour}
-	schedule := NewScheduleManagerWithPlatform(fs, platform, "/opt/mihomo-manager/bin/mihomo-manager")
+	schedule := newScheduleManagerWithPlatform(fs, platform, "/opt/mihomo-manager/bin/mihomo-manager")
 	m := newTestLifecycleManager(fs, &fakeCmdRunner{}, &fakeReleaseSource{}, &mockServiceManager{}, schedule)
 
 	if err := m.Uninstall(context.Background(), false, noopProgress); err != nil {

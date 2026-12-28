@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"sort"
 
+	"github.com/heihei0299/mihomo-manage/internal/configmerge"
 	"gopkg.in/yaml.v3"
 )
 
@@ -251,9 +252,22 @@ func adoptValueNode(current, base any, path string) (*yaml.Node, error) {
 }
 
 func deleteDirectiveNode() *yaml.Node {
-	return &yaml.Node{Kind: yaml.ScalarNode, Tag: deleteDirective, Value: "null"}
+	return &yaml.Node{Kind: yaml.ScalarNode, Tag: configmerge.DeleteDirective, Value: "null"}
 }
 
 func stringNode(value string) *yaml.Node {
 	return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: value}
+}
+
+func newMappingNode() *yaml.Node {
+	return &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+}
+
+func findMappingEntry(mapping *yaml.Node, key string) int {
+	for i := 0; i+1 < len(mapping.Content); i += 2 {
+		if mapping.Content[i].Kind == yaml.ScalarNode && mapping.Content[i].Value == key {
+			return i
+		}
+	}
+	return -1
 }

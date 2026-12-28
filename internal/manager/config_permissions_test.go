@@ -4,14 +4,17 @@ package manager
 
 import (
 	"context"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/heihei0299/mihomo-manage/internal/system"
 )
 
 type rootedPermissionFS struct {
-	OSSystem
+	system.OS
 	root string
 }
 
@@ -19,18 +22,21 @@ func (f rootedPermissionFS) path(p string) string {
 	return filepath.Join(f.root, strings.TrimPrefix(p, "/"))
 }
 func (f rootedPermissionFS) FileExists(p string) (bool, error) {
-	return f.OSSystem.FileExists(f.path(p))
+	return f.OS.FileExists(f.path(p))
 }
-func (f rootedPermissionFS) ReadFile(p string) ([]byte, error) { return f.OSSystem.ReadFile(f.path(p)) }
+func (f rootedPermissionFS) ReadFile(p string) ([]byte, error) { return f.OS.ReadFile(f.path(p)) }
 func (f rootedPermissionFS) WriteFile(p string, d []byte, m uint32) error {
-	return f.OSSystem.WriteFile(f.path(p), d, m)
+	return f.OS.WriteFile(f.path(p), d, m)
 }
-func (f rootedPermissionFS) RemoveAll(p string) error { return f.OSSystem.RemoveAll(f.path(p)) }
-func (f rootedPermissionFS) Rename(a, b string) error { return f.OSSystem.Rename(f.path(a), f.path(b)) }
+func (f rootedPermissionFS) RemoveAll(p string) error { return f.OS.RemoveAll(f.path(p)) }
+func (f rootedPermissionFS) Rename(a, b string) error { return f.OS.Rename(f.path(a), f.path(b)) }
 func (f rootedPermissionFS) MkdirAll(p string, m uint32) error {
-	return f.OSSystem.MkdirAll(f.path(p), m)
+	return f.OS.MkdirAll(f.path(p), m)
 }
-func (f rootedPermissionFS) Chmod(p string, m uint32) error { return f.OSSystem.Chmod(f.path(p), m) }
+func (f rootedPermissionFS) Chmod(p string, m uint32) error { return f.OS.Chmod(f.path(p), m) }
+func (f rootedPermissionFS) ReadDir(p string) ([]fs.DirEntry, error) {
+	return f.OS.ReadDir(f.path(p))
+}
 
 func TestConfigMigratesLegacyCredentialPermissions(t *testing.T) {
 	fs := rootedPermissionFS{root: t.TempDir()}
@@ -83,26 +89,5 @@ func TestSubscriptionCreatesPrivateCredentialFile(t *testing.T) {
 	}
 	if info.Mode().Perm() != 0600 {
 		t.Fatalf("mode=%o", info.Mode().Perm())
-	}
-}
-
-func TestOSSystemWriteFileTightensExistingPermissions(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "private")
-	if err := os.WriteFile(path, []byte("old"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	if err := (OSSystem{}).WriteFile(path, []byte("new"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	info, err := os.Stat(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if info.Mode().Perm() != 0600 {
-		t.Fatalf("mode=%o", info.Mode().Perm())
-	}
-	data, err := os.ReadFile(path)
-	if err != nil || string(data) != "new" {
-		t.Fatalf("data=%q err=%v", data, err)
 	}
 }

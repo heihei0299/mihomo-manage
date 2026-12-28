@@ -18,17 +18,42 @@ const modulePrefix = "github.com/heihei0299/mihomo-manage"
 // must be recorded here together with its reason.
 var internalDependencyAllowlist = map[string]map[string]bool{
 	"internal/manager": {
-		"internal/scheduler": true, // ADR-0009 platform mechanics below manager
+		"internal/configmerge": true, // pure override-merge engine (ADR-0013)
+		"internal/lock":        true, // file-lock mechanics below manager
+		"internal/platform":    true, // shared unsupported-platform contract
+		"internal/release":     true, // release HTTP/GitHub mechanics
+		"internal/scheduler":   true, // ADR-0009 platform mechanics below manager
+		"internal/service":     true, // systemd / Service Control Manager mechanics
 	},
 	"internal/cli": {
 		"internal/manager": true, // caller-facing role contracts
+		"internal/editor":  true, // launch the user's editor for config files
+		"internal/logs":    true, // logs command adapter
 	},
 	"internal/tui": {
 		"internal/manager": true, // caller-facing role contracts
 		"internal/editor":  true, // launch the user's editor for config files
 	},
-	"internal/editor":    {},
+	"internal/ownership": {},
+	"internal/logs": {
+		"internal/platform": true, // shared unsupported-platform contract
+	},
+	"internal/elevation":   {},
+	"internal/editor":      {},
+	"internal/configmerge": {},
+	"internal/lock": {
+		"internal/platform": true, // shared unsupported-platform contract
+	},
+	"internal/platform":  {},
+	"internal/release":   {},
 	"internal/scheduler": {},
+	"internal/service": {
+		"internal/platform": true, // shared unsupported-platform contract
+	},
+	"internal/system": {
+		"internal/platform": true, // shared layout and permission contract
+		"internal/release":  true, // release HTTP/GitHub mechanics
+	},
 }
 
 func internalPackagePath(importPath string) string {
@@ -88,6 +113,45 @@ func TestInternalPackageDependenciesStayOneWay(t *testing.T) {
 					t.Errorf("%s imports %s; record this edge in architecture_test.go if it is intentional", filepath.Join(pkgPath, name), importPath)
 				}
 			}
+		}
+	}
+}
+
+// TestInternalPackagesDocumentTheirBoundary keeps each package's role visible
+// at its entry point, so a new package cannot land without stating what it
+// owns and what stays outside it.
+func TestInternalPackagesDocumentTheirBoundary(t *testing.T) {
+	entries, err := os.ReadDir("internal")
+	if err != nil {
+		t.Fatalf("read internal: %v", err)
+	}
+	fileset := token.NewFileSet()
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		pkgPath := filepath.Join("internal", entry.Name())
+		files, err := os.ReadDir(pkgPath)
+		if err != nil {
+			t.Fatalf("read %s: %v", pkgPath, err)
+		}
+		documented := false
+		for _, file := range files {
+			name := file.Name()
+			if file.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+				continue
+			}
+			parsed, err := parser.ParseFile(fileset, filepath.Join(pkgPath, name), nil, parser.ParseComments)
+			if err != nil {
+				t.Fatalf("parse %s: %v", name, err)
+			}
+			if parsed.Doc != nil && strings.TrimSpace(parsed.Doc.Text()) != "" {
+				documented = true
+				break
+			}
+		}
+		if !documented {
+			t.Errorf("%s has no package comment stating its boundary", pkgPath)
 		}
 	}
 }

@@ -70,7 +70,7 @@ func TestLifecycleSubscriptionUpdate(t *testing.T) {
 	linkStorage(fs, &dl.fakeReleaseSource)
 	svc := &mockServiceManager{}
 	m := newTestConfigManager(fs, dl, NewConfigValidator(&fakeCmdRunner{}), func(ctx context.Context) error {
-		return svc.Reload(context.Background(), serviceName)
+		return svc.Reload(context.Background(), ServiceName)
 	})
 
 	err := m.UpdateConfig(context.Background())
@@ -87,6 +87,6 @@ func TestLifecycleSubscriptionUpdate(t *testing.T) {
 	}
 }
 
-func newTestLifecycleManager(fs FileSystem, cmd CommandRunner, source ReleaseSource, svc ServiceManager, schedule ScheduleManager) LifecycleManager {
+func newTestLifecycleManager(fs FileSystem, cmd CommandRunner, source ReleaseSource, svc LifecycleService, schedule ScheduleManager) LifecycleManager {
 	return NewLifecycleManager(fs, cmd, source, svc, schedule, noopConfigUpdateLock{})
 }

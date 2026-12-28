@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"github.com/heihei0299/mihomo-manage/internal/release"
 	"strings"
 	"testing"
 )
@@ -30,7 +31,7 @@ func windowsReleaseZIP(t *testing.T, files map[string]string) []byte {
 func TestWindowsReleaseURLsUseZIPAndBaselineAMD64(t *testing.T) {
 	t.Setenv("MIHOMO_RELEASE_URL", "")
 	for arch, suffix := range map[string]string{"amd64": "mihomo-windows-amd64-v1-v1.19.32.zip", "arm64": "mihomo-windows-arm64-v1.19.32.zip"} {
-		if got := releaseURL("windows", arch, "v1.19.32"); !strings.HasSuffix(got, suffix) {
+		if got := release.URL("windows", arch, "v1.19.32"); !strings.HasSuffix(got, suffix) {
 			t.Fatalf("release URL = %s", got)
 		}
 	}

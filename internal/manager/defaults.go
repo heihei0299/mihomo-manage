@@ -1,6 +1,6 @@
 package manager
 
-var defaultOverride = []byte(`# 本地覆写文件（override-file）—— 覆盖 / 补充订阅配置。
+const defaultOverride = `# 本地覆写文件（override-file）—— 覆盖 / 补充订阅配置。
 #
 # 与订阅数据合并的语义：
 # - 映射递归深合并；标量直接覆盖订阅值；订阅缺失的字段直接补充
@@ -40,12 +40,12 @@ proxy-groups:
 
 rules:
   - MATCH,DIRECT
-`)
+`
 
-var defaultConfig = []byte(`port: 7890
+const defaultConfig = `port: 7890
 socks-port: 7891
 allow-lan: false
 mode: rule
 log-level: info
 external-controller: 127.0.0.1:9090
-`)
+`

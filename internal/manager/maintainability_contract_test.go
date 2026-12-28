@@ -22,7 +22,7 @@ func TestBranchableErrorContracts(t *testing.T) {
 	})
 
 	t.Run("schedule requires installed mihomo", func(t *testing.T) {
-		m := NewScheduleManagerWithPlatform(
+		m := newScheduleManagerWithPlatform(
 			&fakeFileSystem{},
 			&fakePlatformScheduler{},
 			"/usr/local/bin/mihomo-manager",

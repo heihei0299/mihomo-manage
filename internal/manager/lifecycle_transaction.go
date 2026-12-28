@@ -105,20 +105,20 @@ func (m *lifecycleManager) recoverUpgradeTransaction(ctx context.Context) error 
 			return fmt.Errorf("recovering interrupted binary: %w", err)
 		}
 	} else {
-		running, err := m.svcMgr.IsRunning(rollbackCtx, serviceName)
+		running, err := m.svcMgr.IsRunning(rollbackCtx, ServiceName)
 		if err != nil {
 			return err
 		}
 		if running != transaction.WasRunning {
 			if transaction.WasRunning {
-				err = m.svcMgr.Start(rollbackCtx, serviceName)
+				err = m.svcMgr.Start(rollbackCtx, ServiceName)
 			} else {
-				err = m.svcMgr.Stop(rollbackCtx, serviceName)
+				err = m.svcMgr.Stop(rollbackCtx, ServiceName)
 			}
 			if err != nil {
 				return fmt.Errorf("restoring interrupted service state: %w", err)
 			}
-			running, err = m.svcMgr.IsRunning(rollbackCtx, serviceName)
+			running, err = m.svcMgr.IsRunning(rollbackCtx, ServiceName)
 			if err != nil {
 				return err
 			}

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/heihei0299/mihomo-manage/internal/configmerge"
 	"gopkg.in/yaml.v3"
 )
 
@@ -530,9 +531,9 @@ func TestMergeConfigSyntaxTable(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			result, err := mergeConfig(tc.base, tc.overlay)
+			result, err := configmerge.Merge(tc.base, tc.overlay)
 			if err != nil {
-				t.Fatalf("mergeConfig failed: %v", err)
+				t.Fatalf("Merge failed: %v", err)
 			}
 			if strings.Contains(result, "!delete") || strings.Contains(result, "!replace") {
 				t.Fatalf("directive leaked into output:\n%s", result)
@@ -547,7 +548,7 @@ func TestMergeConfigSyntaxTable(t *testing.T) {
 }
 
 func TestMergeConfigEmptyBaseRejectsMissingDeleteWithPath(t *testing.T) {
-	_, err := mergeConfig("", "dns:\n  fallback: !delete null\n")
+	_, err := configmerge.Merge("", "dns:\n  fallback: !delete null\n")
 	if err == nil || !strings.Contains(err.Error(), "dns.fallback") {
 		t.Fatalf("error = %v, want path dns.fallback", err)
 	}
@@ -559,7 +560,7 @@ func TestMergeConfigDeleteAndAddSameNameIsRejectedInEitherOrder(t *testing.T) {
 		"proxies:\n  - !delete node1\n  - name: node1\n    type: ss\n",
 		"proxies:\n  - name: node1\n    type: ss\n  - !delete node1\n",
 	} {
-		_, err := mergeConfig(base, overlay)
+		_, err := configmerge.Merge(base, overlay)
 		if err == nil || !strings.Contains(err.Error(), "proxies.node1") {
 			t.Fatalf("overlay %q error = %v, want path proxies.node1", overlay, err)
 		}
@@ -577,33 +578,6 @@ func TestUpdateConfigRejectsInvalidOverrideWithPath(t *testing.T) {
 	err := m.UpdateConfig(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "dns.fallback") {
 		t.Fatalf("UpdateConfig error = %v, want path dns.fallback", err)
-	}
-}
-
-func TestIsTerminalRule(t *testing.T) {
-	for _, tc := range []struct {
-		rule string
-		want bool
-	}{
-		{"MATCH,DIRECT", true},
-		{"match,DIRECT", true},
-		{"Match,Proxy", true},
-		{"mAtCh,DIRECT", true},
-		{"MATCH", true},
-		{"match", true},
-		{"MATCH ,DIRECT", true},
-		{"match , DIRECT", true},
-		{"  MATCH,DIRECT", true},
-		{"MATCHING,x,DIRECT", false},
-		{"MATCHING ,DIRECT", false},
-		{"MatchX", false},
-		{"GEOIP,CN,DIRECT", false},
-		{"DOMAIN-MATCH,match.example.com,DIRECT", false},
-		{"", false},
-	} {
-		if got := isTerminalRule(tc.rule); got != tc.want {
-			t.Errorf("isTerminalRule(%q) = %v, want %v", tc.rule, got, tc.want)
-		}
 	}
 }
 
@@ -632,7 +606,7 @@ func TestMergeConfigRejectsRootDirectivesWithDocumentPath(t *testing.T) {
 		{"replace without base", "", "!replace {port: 8888}\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := mergeConfig(tc.base, tc.overlay)
+			_, err := configmerge.Merge(tc.base, tc.overlay)
 			if err == nil {
 				t.Fatal("expected an error")
 			}
@@ -654,7 +628,7 @@ func TestMergeConfigRejectsDirectiveTagsOnMappingKeys(t *testing.T) {
 		{"key inside identity item", base, "proxies:\n  - name: node1\n    !delete type: null\n", "proxies.node1.type"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := mergeConfig(tc.base, tc.overlay)
+			_, err := configmerge.Merge(tc.base, tc.overlay)
 			if err == nil {
 				t.Fatal("expected an error")
 			}
@@ -676,7 +650,7 @@ func TestMergeConfigReportsDeleteAndAddConflict(t *testing.T) {
 		{"provider", "proxy-providers:\n  remote: !delete null\n  remote:\n    type: http\n", "proxy-providers.remote"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := mergeConfig(base, tc.overlay)
+			_, err := configmerge.Merge(base, tc.overlay)
 			if err == nil {
 				t.Fatal("expected an error")
 			}
@@ -700,7 +674,7 @@ func TestMergeConfigRejectsDuplicateMappingKeys(t *testing.T) {
 		{"two deletes", base, "port: !delete null\nport: !delete null\n", "port"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := mergeConfig(tc.base, tc.overlay)
+			_, err := configmerge.Merge(tc.base, tc.overlay)
 			if err == nil {
 				t.Fatal("expected an error")
 			}
@@ -730,7 +704,7 @@ func TestMergeConfigRejectsDuplicateIdentityEntries(t *testing.T) {
 		{"identity map", "proxy-providers:\n  remote:\n    type: http\n  remote:\n    type: file\n", "proxy-providers.remote"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := mergeConfig(base, tc.overlay)
+			_, err := configmerge.Merge(base, tc.overlay)
 			if err == nil {
 				t.Fatal("expected an error")
 			}
@@ -753,7 +727,7 @@ func TestPreviewDeleteOnFieldHintsAtCorrectSyntax(t *testing.T) {
 		{"mapping", "dns: !delete {enable: false}\n", "<key>: !delete null", "dns"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := mergeConfig(base, tc.overlay)
+			_, err := configmerge.Merge(base, tc.overlay)
 			if err == nil {
 				t.Fatal("expected an error")
 			}

@@ -1,3 +1,5 @@
+// Package tui renders the interactive terminal interface over the same manager
+// role interfaces the CLI uses.
 package tui
 
 import (

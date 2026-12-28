@@ -1,3 +1,4 @@
+// Package editor launches the user's configured editor for manager files.
 package editor
 
 import (

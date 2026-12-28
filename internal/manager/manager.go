@@ -1,6 +1,15 @@
+// Package manager owns caller-facing mihomo instance semantics: the role
+// contracts, config lifecycle, install/upgrade/uninstall orchestration, service
+// control, and schedule orchestration. Platform mechanics live in leaf packages
+// below it.
 package manager
 
-import "context"
+import (
+	"context"
+
+	"github.com/heihei0299/mihomo-manage/internal/release"
+	"github.com/heihei0299/mihomo-manage/internal/service"
+)
 
 type InstanceState int
 
@@ -85,9 +94,10 @@ type ProgressEvent struct {
 
 type ProgressCallback func(ProgressEvent)
 
-type VersionInfo struct {
-	Tag string
-}
+type VersionInfo = release.Version
+
+// ReleaseSource is the release retrieval seam shared with internal/release.
+type ReleaseSource = release.Source
 
 type Status struct {
 	InstanceState    InstanceState
@@ -101,10 +111,10 @@ type OperationLock interface {
 	Acquire(ctx context.Context) (release func(), err error)
 }
 
-type ServiceManager interface {
+// ServiceRuntime is the service-process and auto-start surface consumed by
+// ServiceControl. It intentionally excludes install-time registration.
+type ServiceRuntime interface {
 	IsRunning(ctx context.Context, name string) (bool, error)
-	Register(ctx context.Context, name, serviceFilePath string) error
-	Unregister(ctx context.Context, name string) error
 	Start(ctx context.Context, name string) error
 	Stop(ctx context.Context, name string) error
 	Restart(ctx context.Context, name string) error
@@ -114,6 +124,17 @@ type ServiceManager interface {
 	AutoStartEnabled(ctx context.Context, name string) (bool, error)
 }
 
+// LifecycleService is the install-time service surface consumed by
+// LifecycleManager. It intentionally excludes runtime-only operations.
+type LifecycleService interface {
+	IsRunning(ctx context.Context, name string) (bool, error)
+	Register(ctx context.Context, name, serviceFilePath string) error
+	Unregister(ctx context.Context, name string) error
+	Start(ctx context.Context, name string) error
+	Stop(ctx context.Context, name string) error
+	EnableAutoStart(ctx context.Context, name, serviceFilePath string) error
+}
+
 func NewConfigValidator(runner CommandRunner) ConfigValidator {
 	if runner == nil {
 		panic("manager: command runner is required")
@@ -121,4 +142,4 @@ func NewConfigValidator(runner CommandRunner) ConfigValidator {
 	return &configValidator{cmd: runner}
 }
 
-const ServiceName = "mihomo"
+const ServiceName = service.ServiceName

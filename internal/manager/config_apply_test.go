@@ -305,7 +305,7 @@ func TestDefaultOverrideDoesNotAssumeAutoProxy(t *testing.T) {
 			subscriptionDataFile: true,
 		},
 		written: map[string][]byte{
-			OverrideFilePath: defaultOverride,
+			OverrideFilePath: []byte(defaultOverride),
 			subscriptionDataFile: []byte(`proxies:
   - name: node1
     type: ss

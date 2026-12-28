@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/heihei0299/mihomo-manage/internal/lock"
 )
 
 type rejectedOperationLock struct{ err error }
@@ -43,8 +45,8 @@ func TestOverlappingUpgradeCannotOverwriteRecovery(t *testing.T) {
 	bSource := &fakeReleaseSource{downloadData: fakeReleaseArchiveWith("binary-v3")}
 	linkStorage(fs, bSource)
 	path := filepath.Join(t.TempDir(), "instance.lock")
-	a := NewLifecycleManager(fs, &fakeCmdRunner{}, aSource, svc, noopScheduleManager{}, &fileOperationLock{path: path, busy: ErrInstanceBusy})
-	b := NewLifecycleManager(fs, &fakeCmdRunner{}, bSource, svc, noopScheduleManager{}, &fileOperationLock{path: path, busy: ErrInstanceBusy})
+	a := NewLifecycleManager(fs, &fakeCmdRunner{}, aSource, svc, noopScheduleManager{}, lock.NewFile(path, "", configUpdateLockWait, ErrInstanceBusy, nil))
+	b := NewLifecycleManager(fs, &fakeCmdRunner{}, bSource, svc, noopScheduleManager{}, lock.NewFile(path, "", configUpdateLockWait, ErrInstanceBusy, nil))
 	checked := false
 	err := a.Upgrade(context.Background(), "v2", func(e ProgressEvent) {
 		if e.Phase == PhaseUpgradeReplace && e.Message == "Binary replaced" {
@@ -59,7 +61,7 @@ func TestOverlappingUpgradeCannotOverwriteRecovery(t *testing.T) {
 	if err != nil || !checked || bSource.downloadCalled || string(fs.written[binaryPath]) != "binary-v2" || string(fs.written[backupDir+"/mihomo.bak"]) != "binary-v1" {
 		t.Fatalf("err=%v checked=%v second download=%v binary=%q backup=%q", err, checked, bSource.downloadCalled, fs.written[binaryPath], fs.written[backupDir+"/mihomo.bak"])
 	}
-	release, err := (&fileOperationLock{path: path}).Acquire(context.Background())
+	release, err := lock.NewFile(path, "", configUpdateLockWait, ErrInstanceBusy, nil).Acquire(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,13 +76,13 @@ func TestConfigAndLifecycleShareStableInstanceLock(t *testing.T) {
 		t.Fatal("lock must survive uninstall")
 	}
 	path := filepath.Join(t.TempDir(), "instance.lock")
-	release, err := (&fileOperationLock{path: path}).Acquire(context.Background())
+	release, err := lock.NewFile(path, "", configUpdateLockWait, ErrInstanceBusy, nil).Acquire(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer release()
 	fs := &fakeFileSystem{}
-	cfg := newTestConfigManager(fs, &fakeReleaseSource{}, &passValidator{}, noopReload, WithConfigUpdateLock(&fileOperationLock{path: path}))
+	cfg := newTestConfigManager(fs, &fakeReleaseSource{}, &passValidator{}, noopReload, WithConfigUpdateLock(lock.NewFile(path, "", configUpdateLockWait, ErrConfigUpdateBusy, nil)))
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Millisecond)
 	defer cancel()
 	if err := cfg.UpdateConfig(ctx); !errors.Is(err, context.DeadlineExceeded) || fs.accessed {

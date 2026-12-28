@@ -4,35 +4,35 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"path"
 	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/heihei0299/mihomo-manage/internal/platform"
 	nativescheduler "github.com/heihei0299/mihomo-manage/internal/scheduler"
 )
 
 var scheduleFile = filepath.Join(stateDir, "schedule.txt")
 
-type PlatformScheduler = nativescheduler.Platform
+type platformScheduler = nativescheduler.Platform
 
-func NewLinuxPlatformScheduler(fs FileSystem, cmd CommandRunner) PlatformScheduler {
+func newLinuxPlatformScheduler(fs FileSystem, cmd CommandRunner) platformScheduler {
 	return nativescheduler.NewLinux(fs, cmd)
 }
 
-func NewWindowsPlatformScheduler(fs FileSystem, cmd CommandRunner) PlatformScheduler {
+func newWindowsPlatformScheduler(fs FileSystem, cmd CommandRunner) platformScheduler {
 	return nativescheduler.NewWindows(fs, cmd, filepath.Join(stateDir, "subscription-update-task.xml"))
 }
 
 type nativeScheduleManager struct {
 	fs          FileSystem
-	platform    PlatformScheduler
+	platform    platformScheduler
 	commandPath string
 }
 
-func NewScheduleManagerWithPlatform(fs FileSystem, platform PlatformScheduler, commandPath string) ScheduleManager {
+func newScheduleManagerWithPlatform(fs FileSystem, platform platformScheduler, commandPath string) ScheduleManager {
 	return &nativeScheduleManager{fs: fs, platform: platform, commandPath: commandPath}
 }
 
@@ -42,44 +42,20 @@ func installedManagerPath() string {
 		if resolved, resolveErr := filepath.EvalSymlinks(executable); resolveErr == nil {
 			executable = resolved
 		}
-		return managerPathForExecutable(executable)
+		return platform.ManagerExecutable(executable, runtime.GOOS)
 	}
-	return managerPathForExecutable("")
-}
-
-func managerPathForExecutable(executable string) string {
-	return managerPathForExecutableForOS(executable, runtime.GOOS)
-}
-
-func managerPathForExecutableForOS(executable, goos string) string {
-	if goos == "windows" {
-		if executable != "" {
-			return filepath.Clean(executable)
-		}
-		root := os.Getenv("ProgramFiles")
-		if root == "" {
-			root = `C:\Program Files`
-		}
-		return filepath.Join(root, "mihomo-manager", "mihomo-manager.exe")
-	}
-	const releasePath = "/usr/local/bin/mihomo-manager"
-	switch path := path.Clean(executable); path {
-	case releasePath, "/usr/bin/mihomo-manager", "/opt/mihomo-manager/bin/mihomo-manager":
-		return path
-	default:
-		return releasePath
-	}
+	return platform.ManagerExecutable("", runtime.GOOS)
 }
 
 func NewNativeScheduleManager(fs FileSystem, cmd CommandRunner) ScheduleManager {
 	commandPath := installedManagerPath()
 	switch runtime.GOOS {
 	case "linux":
-		return NewScheduleManagerWithPlatform(fs, NewLinuxPlatformScheduler(fs, cmd), commandPath)
+		return newScheduleManagerWithPlatform(fs, newLinuxPlatformScheduler(fs, cmd), commandPath)
 	case "windows":
-		return NewScheduleManagerWithPlatform(fs, NewWindowsPlatformScheduler(fs, cmd), commandPath)
+		return newScheduleManagerWithPlatform(fs, newWindowsPlatformScheduler(fs, cmd), commandPath)
 	default:
-		return NewScheduleManagerWithPlatform(fs, unsupportedPlatformScheduler{os: runtime.GOOS}, commandPath)
+		return newScheduleManagerWithPlatform(fs, unsupportedPlatformScheduler{os: runtime.GOOS}, commandPath)
 	}
 }
 
