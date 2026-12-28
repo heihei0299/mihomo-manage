@@ -165,6 +165,9 @@ func TestOSSystemWithoutOwnerHandoffKeepsProcessOwnership(t *testing.T) {
 }
 
 func TestOSSystemWriteFileTightensExistingPermissions(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows does not expose Unix mode bits")
+	}
 	path := filepath.Join(t.TempDir(), "private")
 	if err := os.WriteFile(path, []byte("old"), 0644); err != nil {
 		t.Fatal(err)

@@ -5,6 +5,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -16,7 +17,15 @@ func editHandler(cfg *mockConfig) (*Handler, *bytes.Buffer, *bytes.Buffer) {
 	return New(&mockControl{}, &mockLifecycle{}, cfg, &mockSchedule{}, &stdout, &stderr), &stdout, &stderr
 }
 
+func skipWithoutPOSIXShell(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("editor test uses a POSIX shell script")
+	}
+}
+
 func TestConfigOverrideEditOpensOverrideFile(t *testing.T) {
+	skipWithoutPOSIXShell(t)
 	logPath := filepath.Join(t.TempDir(), "editor-log")
 	script := filepath.Join(t.TempDir(), "fake-editor.sh")
 	if err := os.WriteFile(script, []byte("#!/bin/sh\necho \"$1\" >> \"$EDITOR_LOG\"\n"), 0o755); err != nil {
@@ -62,6 +71,7 @@ func TestConfigOverrideEditOpensOverrideFile(t *testing.T) {
 }
 
 func TestConfigOverrideEditSupportsEditorArguments(t *testing.T) {
+	skipWithoutPOSIXShell(t)
 	script := filepath.Join(t.TempDir(), "fake-editor.sh")
 	if err := os.WriteFile(script, []byte("#!/bin/sh\n[ \"$1\" = \"--wait\" ] || exit 7\nprintf 'mode: rule\\n' > \"$2\"\n"), 0o755); err != nil {
 		t.Fatalf("writing editor script: %v", err)
@@ -85,6 +95,7 @@ func TestConfigOverrideEditSupportsEditorArguments(t *testing.T) {
 }
 
 func TestConfigOverrideEditUnchangedResultDoesNotUpdate(t *testing.T) {
+	skipWithoutPOSIXShell(t)
 	path := filepath.Join(t.TempDir(), "override.yaml")
 	if err := os.WriteFile(path, []byte("mode: rule\n"), 0o644); err != nil {
 		t.Fatalf("writing existing override: %v", err)
@@ -111,6 +122,7 @@ func TestConfigOverrideEditUnchangedResultDoesNotUpdate(t *testing.T) {
 }
 
 func TestConfigOverrideEditEmptyResultDoesNotUpdate(t *testing.T) {
+	skipWithoutPOSIXShell(t)
 	script := filepath.Join(t.TempDir(), "empty-editor.sh")
 	if err := os.WriteFile(script, []byte("#!/bin/sh\n: > \"$1\"\n"), 0o755); err != nil {
 		t.Fatalf("writing editor script: %v", err)
