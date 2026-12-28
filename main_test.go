@@ -32,6 +32,39 @@ func captureStderr(t *testing.T, fn func()) string {
 	return string(out)
 }
 
+// stubConfig is the minimal ConfigManager used by composition-root tests.
+type stubConfig struct {
+	updateCalled bool
+}
+
+func (m *stubConfig) SetSubscriptionSource(ctx context.Context, source string) error {
+	return nil
+}
+
+func (m *stubConfig) PreviewConfig(ctx context.Context) (string, error) { return "", nil }
+
+func (m *stubConfig) UpdateConfig(ctx context.Context) error {
+	m.updateCalled = true
+	return nil
+}
+
+func (m *stubConfig) FetchSubscription(ctx context.Context) (bool, error) { return true, nil }
+
+func (m *stubConfig) ApplyConfig(ctx context.Context) error {
+	m.updateCalled = true
+	return nil
+}
+
+func (m *stubConfig) ValidateConfig(ctx context.Context) error { return nil }
+
+func (m *stubConfig) LastConfigApply(ctx context.Context) (manager.ConfigApplyStatus, error) {
+	return manager.ConfigApplyStatus{}, nil
+}
+
+func (m *stubConfig) AdoptConfig(ctx context.Context, force bool) (manager.AdoptReport, error) {
+	return manager.AdoptReport{}, nil
+}
+
 func TestTUIConfigWarningsDoNotWriteToStderr(t *testing.T) {
 	var stderr bytes.Buffer
 	configWarningSink(true, &stderr)("migration warning")
@@ -75,7 +108,7 @@ func TestConfigOverrideEditOpensOverrideFile(t *testing.T) {
 		t.Skipf("real override path is not readable: %v", readErr)
 	}
 
-	cfg := &tuiMockConfig{}
+	cfg := &stubConfig{}
 	code := handleConfigCommand(&cli.Handler{}, cfg, context.Background(), []string{"override", "edit"})
 
 	want := 1 // absent or empty file cannot produce an editor result
@@ -104,7 +137,7 @@ func TestConfigOverrideEditSupportsEditorArguments(t *testing.T) {
 	}
 	t.Setenv("EDITOR", script+" --wait")
 	path := filepath.Join(t.TempDir(), "override.yaml")
-	cfg := &tuiMockConfig{}
+	cfg := &stubConfig{}
 
 	if code := cliEditFile(cfg, path, []string{"edit"}); code != 0 {
 		t.Fatalf("exit code = %d, want success", code)
@@ -124,7 +157,7 @@ func TestConfigOverrideEditUnchangedResultDoesNotUpdate(t *testing.T) {
 		t.Fatalf("writing editor script: %v", err)
 	}
 	t.Setenv("EDITOR", script)
-	cfg := &tuiMockConfig{}
+	cfg := &stubConfig{}
 
 	if code := cliEditFile(cfg, path, []string{"edit"}); code != 0 {
 		t.Fatalf("exit code = %d, want success for unchanged content", code)
@@ -141,7 +174,7 @@ func TestConfigOverrideEditEmptyResultDoesNotUpdate(t *testing.T) {
 	}
 	t.Setenv("EDITOR", script)
 	path := filepath.Join(t.TempDir(), "override.yaml")
-	cfg := &tuiMockConfig{}
+	cfg := &stubConfig{}
 
 	if code := cliEditFile(cfg, path, []string{"edit"}); code != 1 {
 		t.Fatalf("exit code = %d, want failure", code)
@@ -176,7 +209,7 @@ func TestCLILogsRejectsUnsupportedPlatform(t *testing.T) {
 }
 
 func TestConfigTemplateCommandDeprecated(t *testing.T) {
-	cfg := &tuiMockConfig{}
+	cfg := &stubConfig{}
 	var code int
 	errOut := captureStderr(t, func() {
 		code = handleConfigCommand(&cli.Handler{}, cfg, context.Background(), []string{"template", "edit"})
@@ -207,21 +240,6 @@ func TestLegacyTemplateCommandDeprecated(t *testing.T) {
 	}
 }
 
-func TestConfigViewOverrideTab(t *testing.T) {
-	m := model{configTab: configTabOverride}
-	content := m.configView()
-
-	if !strings.Contains(content, "/opt/mihomo/etc/override.yaml") {
-		t.Errorf("config view should show override file path, got %q", content)
-	}
-	if !strings.Contains(content, "config override edit") {
-		t.Errorf("config view should show 'config override edit', got %q", content)
-	}
-	if strings.Contains(content, "config-template") {
-		t.Errorf("config view should not mention config-template, got %q", content)
-	}
-}
-
 func TestUsageTextNoTemplate(t *testing.T) {
 	text := usageText()
 	for _, forbidden := range []string{"config template", "template edit", "config-template"} {
@@ -233,7 +251,7 @@ func TestUsageTextNoTemplate(t *testing.T) {
 
 func TestConfigRulesDeprecationUsesOverrideName(t *testing.T) {
 	t.Setenv("EDITOR", "/bin/true")
-	cfg := &tuiMockConfig{}
+	cfg := &stubConfig{}
 	errOut := captureStderr(t, func() {
 		handleConfigCommand(&cli.Handler{}, cfg, context.Background(), []string{"rules", "edit"})
 	})

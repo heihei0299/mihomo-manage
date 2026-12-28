@@ -1,4 +1,4 @@
-package main
+package editor
 
 import (
 	"fmt"
@@ -7,7 +7,7 @@ import (
 	"runtime"
 )
 
-func editorCommand(editor, path string) (*exec.Cmd, error) {
+func Command(editor, path string) (*exec.Cmd, error) {
 	parts, err := editorArguments(editor)
 	if err != nil {
 		return nil, err
@@ -19,7 +19,7 @@ func editorCommand(editor, path string) (*exec.Cmd, error) {
 	return exec.Command(parts[0], args...), nil
 }
 
-func configuredEditorCommand(path string) (*exec.Cmd, error) {
+func ConfiguredCommand(path string) (*exec.Cmd, error) {
 	editor := os.Getenv("EDITOR")
 	if editor == "" {
 		editor = "vi"
@@ -27,5 +27,5 @@ func configuredEditorCommand(path string) (*exec.Cmd, error) {
 			editor = "notepad.exe"
 		}
 	}
-	return editorCommand(editor, path)
+	return Command(editor, path)
 }

@@ -1,4 +1,4 @@
-package main
+package editor
 
 import (
 	"reflect"
@@ -6,7 +6,7 @@ import (
 )
 
 func TestWindowsEditorPreservesQuotedPathAndArguments(t *testing.T) {
-	command, err := editorCommand(`"C:\Program Files\Editor\editor.exe" --wait`, `C:\ProgramData\mihomo\etc\override.yaml`)
+	command, err := Command(`"C:\Program Files\Editor\editor.exe" --wait`, `C:\ProgramData\mihomo\etc\override.yaml`)
 	if err != nil {
 		t.Fatal(err)
 	}

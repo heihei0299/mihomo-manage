@@ -16,7 +16,9 @@ import (
 	"time"
 
 	"github.com/heihei0299/mihomo-manage/internal/cli"
+	"github.com/heihei0299/mihomo-manage/internal/editor"
 	"github.com/heihei0299/mihomo-manage/internal/manager"
+	"github.com/heihei0299/mihomo-manage/internal/tui"
 )
 
 var (
@@ -159,7 +161,7 @@ func main() {
 		}
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
-		err := startTUI(ctx, ctrl, lifecycle, cfg, sched)
+		err := tui.Run(ctx, ctrl, lifecycle, cfg, sched)
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -427,7 +429,7 @@ func cliEditFile(cfg manager.ConfigManager, path string, args []string) int {
 		fmt.Fprintf(os.Stderr, "editor result unavailable: %v\n", beforeErr)
 		return 1
 	}
-	cmd, err := configuredEditorCommand(path)
+	cmd, err := editor.ConfiguredCommand(path)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "editor failed: %v\n", err)
 		return 1

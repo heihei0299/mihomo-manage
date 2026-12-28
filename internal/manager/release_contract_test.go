@@ -73,8 +73,8 @@ func TestRepositoryIdentityIsConsistent(t *testing.T) {
 	for _, path := range []string{
 		filepath.Join(root, "..", "main.go"),
 		filepath.Join(root, "..", "main_test.go"),
-		filepath.Join(root, "..", "tui.go"),
-		filepath.Join(root, "..", "tui_test.go"),
+		filepath.Join(root, "..", "internal", "tui", "tui.go"),
+		filepath.Join(root, "..", "internal", "tui", "tui_test.go"),
 		filepath.Join(root, "..", "internal", "cli", "handler.go"),
 		filepath.Join(root, "..", "internal", "cli", "handler_test.go"),
 		filepath.Join(root, "..", "internal", "manager", "native_scheduler.go"),

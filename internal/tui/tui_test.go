@@ -1,4 +1,4 @@
-package main
+package tui
 
 import (
 	"context"
@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -183,29 +182,25 @@ func TestTUIConfigViewShowsSubscriptionEditError(t *testing.T) {
 	}
 }
 
+func TestConfigViewOverrideTab(t *testing.T) {
+	m := model{configTab: configTabOverride}
+	content := m.configView()
+
+	if !strings.Contains(content, manager.OverrideFilePath) {
+		t.Errorf("config view should show override file path, got %q", content)
+	}
+	if !strings.Contains(content, "config override edit") {
+		t.Errorf("config view should show 'config override edit', got %q", content)
+	}
+	if strings.Contains(content, "config-template") {
+		t.Errorf("config view should not mention config-template, got %q", content)
+	}
+}
+
 func TestTUISubscriptionConfigOffersEditor(t *testing.T) {
 	m := model{configTab: configTabSubscription}
 	if !strings.Contains(m.configView(), "e) Edit") {
 		t.Fatalf("subscription config view should offer an editor: %s", m.configView())
-	}
-}
-
-func TestEditorCommandPreservesArguments(t *testing.T) {
-	cmd, err := editorCommand("code --wait", "/tmp/subscription")
-	if err != nil {
-		t.Fatalf("editorCommand failed: %v", err)
-	}
-	if filepath.Base(cmd.Path) != "code" {
-		t.Fatalf("editor path = %q, want code", cmd.Path)
-	}
-	want := []string{"code", "--wait", "/tmp/subscription"}
-	if len(cmd.Args) != len(want) {
-		t.Fatalf("editor args = %v, want %v", cmd.Args, want)
-	}
-	for i := range want {
-		if cmd.Args[i] != want[i] {
-			t.Fatalf("editor args = %v, want %v", cmd.Args, want)
-		}
 	}
 }
 
